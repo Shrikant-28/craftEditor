@@ -14,6 +14,7 @@
     "build": "npm run build:vite && npm run build:electron",
     "dev:tauri": "tauri dev",
     "build:tauri": "tauri build",
+    "build:tauri:nsis": "tauri build --no-bundle && \"D:\\Program Files\\nsis\\makensis.exe\" scripts\\tauri-installer.nsi",
     "preview": "vite preview",
     "test": "vitest run",
     "release": "node scripts/release.js",

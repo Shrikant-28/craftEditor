@@ -15,6 +15,8 @@ export interface Note {
   category: string;
   tags: string[];
   isPinned: boolean;
+  isLocked?: boolean;
+  lockHash?: string;
   createdAt: string;
   updatedAt: string;
   voiceRecordings?: VoiceRecording[];

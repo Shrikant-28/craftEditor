@@ -10,6 +10,12 @@ out/
 build/
 release/
 
+# Tauri v2 & Rust Build Artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
+*.pdb
+*.msi
+
 # Electron Packager & Installer Artifacts
 *.exe
 *.dmg
@@ -73,3 +79,6 @@ Thumbs.db
 # App Local Data & Cache
 *.local
 aura_notes_store.json
+*.sqlite
+*.sqlite-journal
+auth.vault

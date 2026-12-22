@@ -21,6 +21,9 @@
   ],
   "asar": true,
   "disableAsarIntegrity": true,
+  "electronLanguages": [
+    "en-US"
+  ],
   "asarUnpack": [
     "**/*.wasm"
   ],

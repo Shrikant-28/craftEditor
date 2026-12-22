@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Pin, SearchX, Mic, FileText, Plus } from 'lucide-react';
+import { Pin, SearchX, Mic, FileText, Plus, Lock, Unlock } from 'lucide-react';
 import { SearchMatch } from '../types/note';
 import { formatDuration } from '../utils/audioUtils';
 
@@ -11,11 +11,13 @@ interface NoteListProps {
   onClearFilters: () => void;
   totalNotes?: number;
   onCreateNote?: () => void;
+  unlockedNoteIds?: Set<string>;
 }
 
 interface NoteListItemProps {
   match: SearchMatch;
   isSelected: boolean;
+  isUnlocked: boolean;
   onSelectNote: (noteId: string) => void;
   onTogglePin: (noteId: string, e: React.MouseEvent) => void;
 }
@@ -23,10 +25,12 @@ interface NoteListItemProps {
 const NoteListItem: React.FC<NoteListItemProps> = React.memo(({
   match,
   isSelected,
+  isUnlocked,
   onSelectNote,
   onTogglePin,
 }) => {
   const { note, highlightedTitle, highlightedSnippet, matchedTags } = match;
+  const isContentHidden = Boolean(note.isLocked && !isUnlocked);
 
   const formattedDate = useMemo(() => {
     return new Date(note.updatedAt).toLocaleDateString(undefined, {
@@ -65,15 +69,32 @@ const NoteListItem: React.FC<NoteListItemProps> = React.memo(({
           marginBottom: '6px',
         }}
       >
-        <h3
-          style={{
-            fontSize: '14px',
-            fontWeight: 600,
-            color: 'var(--text-primary)',
-            lineHeight: '1.3',
-          }}
-          dangerouslySetInnerHTML={{ __html: highlightedTitle }}
-        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 }}>
+          {note.isLocked && (
+            <span
+              data-testid={`note-lock-indicator-${note.id}`}
+              title={isContentHidden ? 'Locked note (PIN/passphrase required)' : 'Private note (unlocked for this session)'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                color: isContentHidden ? 'var(--accent-amber)' : 'var(--accent-emerald)',
+                flexShrink: 0,
+              }}
+            >
+              {isContentHidden ? <Lock size={13} /> : <Unlock size={13} />}
+            </span>
+          )}
+          <h3
+            style={{
+              fontSize: '14px',
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              lineHeight: '1.3',
+              margin: 0,
+            }}
+            dangerouslySetInnerHTML={{ __html: highlightedTitle }}
+          />
+        </div>
 
         <button
           onClick={(e) => onTogglePin(note.id, e)}
@@ -92,20 +113,46 @@ const NoteListItem: React.FC<NoteListItemProps> = React.memo(({
         </button>
       </div>
 
-      {/* Snippet preview with highlighted tokens */}
-      <p
-        style={{
-          fontSize: '12px',
-          color: 'var(--text-secondary)',
-          lineHeight: '1.45',
-          marginBottom: '10px',
-          overflow: 'hidden',
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-        }}
-        dangerouslySetInnerHTML={{ __html: highlightedSnippet }}
-      />
+      {/* Snippet preview with highlighted tokens (hidden/blurred when locked) */}
+      {isContentHidden ? (
+        <div
+          data-testid={`locked-snippet-${note.id}`}
+          style={{
+            fontSize: '12px',
+            color: 'var(--accent-amber)',
+            lineHeight: '1.45',
+            marginBottom: '10px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '4px 8px',
+            borderRadius: '4px',
+            backgroundColor: 'rgba(245, 158, 11, 0.08)',
+            border: '1px dashed rgba(245, 158, 11, 0.3)',
+            userSelect: 'none',
+          }}
+        >
+          <Lock size={11} />
+          <span style={{ filter: 'blur(3.5px)', opacity: 0.7 }} aria-hidden="true">
+            Protected private content
+          </span>
+          <span style={{ fontSize: '11px', fontWeight: 500, marginLeft: 'auto' }}>Locked</span>
+        </div>
+      ) : (
+        <p
+          style={{
+            fontSize: '12px',
+            color: 'var(--text-secondary)',
+            lineHeight: '1.45',
+            marginBottom: '10px',
+            overflow: 'hidden',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+          }}
+          dangerouslySetInnerHTML={{ __html: highlightedSnippet }}
+        />
+      )}
 
       {/* Metadata Footer: Category, Voice Badge, Tags, Date */}
       <div
@@ -177,6 +224,7 @@ export const NoteList: React.FC<NoteListProps> = React.memo(({
   onClearFilters,
   totalNotes = 0,
   onCreateNote,
+  unlockedNoteIds,
 }) => {
   if (matches.length === 0) {
     const isDbEmpty = totalNotes === 0;
@@ -278,6 +326,7 @@ export const NoteList: React.FC<NoteListProps> = React.memo(({
           key={match.note.id}
           match={match}
           isSelected={match.note.id === selectedNoteId}
+          isUnlocked={Boolean(unlockedNoteIds?.has(match.note.id))}
           onSelectNote={onSelectNote}
           onTogglePin={onTogglePin}
         />

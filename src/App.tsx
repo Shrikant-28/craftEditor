@@ -6,6 +6,7 @@ import { NoteList } from './components/NoteList';
 import { NoteEditor } from './components/NoteEditor';
 import { MeetingPipelineModal } from './components/MeetingPipelineModal';
 import { SettingsModal } from './components/SettingsModal';
+import { CommandPalette, CommandAction, buildCommandPaletteIcons } from './components/CommandPalette';
 import { Note, SearchFilter } from './types/note';
 import {
   ScreenProtectionSettings,
@@ -22,7 +23,8 @@ export const App: React.FC = () => {
 
   // Settings & Window Display State (Always-on-top, Opacity & Screen Share Privacy)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'privacy'>('general');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'privacy' | 'schema' | 'backup'>('general');
+  const [activeTenant, setActiveTenant] = useState<{ id: string; name: string } | null>(null);
 
   // Screen Share Privacy & App Exclusion Settings (setContentProtection)
   const [screenProtection, setScreenProtection] = useState<ScreenProtectionSettings>(() => {
@@ -111,6 +113,31 @@ export const App: React.FC = () => {
 
   const [openRecorderTrigger, setOpenRecorderTrigger] = useState<number>(0);
   const [isMeetingPipelineOpen, setIsMeetingPipelineOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [unlockedNoteIds, setUnlockedNoteIds] = useState<Set<string>>(() => new Set());
+
+  const handleUnlockNote = useCallback((noteId: string) => {
+    setUnlockedNoteIds((prev) => {
+      const next = new Set(prev);
+      next.add(noteId);
+      return next;
+    });
+  }, []);
+
+  const handleLockNote = useCallback((noteId: string) => {
+    setUnlockedNoteIds((prev) => {
+      if (!prev.has(noteId)) return prev;
+      const next = new Set(prev);
+      next.delete(noteId);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isContentProtectionActive) {
+      setUnlockedNoteIds((prev) => (prev.size > 0 ? new Set() : prev));
+    }
+  }, [isContentProtectionActive]);
 
   const handleInsertMeetingMarkdown = useCallback((markdown: string) => {
     if (selectedNoteId) {
@@ -376,6 +403,34 @@ export const App: React.FC = () => {
     } catch {}
   }, []);
 
+
+  useEffect(() => {
+    if (window.api?.tenant) {
+      window.api.tenant.getActiveTenant().then(setActiveTenant).catch(() => {});
+    }
+  }, []);
+
+  const handleTenantSwitched = useCallback(async () => {
+    if (window.api?.tenant) {
+      const current = await window.api.tenant.getActiveTenant();
+      setActiveTenant(current);
+    }
+    if (window.electronAPI) {
+      const loaded = await window.electronAPI.loadNotes();
+      setNotes(loaded);
+      if (loaded.length > 0) {
+        setSelectedNoteId(loaded[0].id);
+      } else {
+        setSelectedNoteId(null);
+      }
+    }
+  }, []);
+
+  const handleOpenSchemaSettings = useCallback(() => {
+    setSettingsInitialTab('schema');
+    setIsSettingsOpen(true);
+  }, []);
+
   const handleOpenPrivacySettings = useCallback(() => {
     setSettingsInitialTab('privacy');
     setIsSettingsOpen(true);
@@ -408,6 +463,11 @@ export const App: React.FC = () => {
       else if ((e.ctrlKey || e.metaKey) && e.key === ',') {
         e.preventDefault();
         setIsSettingsOpen((prev) => !prev);
+      }
+      // Ctrl+P or Cmd+P for Command Palette
+      else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
       }
     };
 
@@ -465,6 +525,83 @@ export const App: React.FC = () => {
   const handleClearFilters = useCallback(() => {
     setFilter({ query: '', tag: undefined, category: undefined, onlyPinned: false, onlyVoice: false });
   }, []);
+
+  const handleSwitchTenantFromPalette = useCallback(
+    async (tenantId: string) => {
+      if (window.api?.tenant?.switchTenant) {
+        await window.api.tenant.switchTenant(tenantId);
+        await handleTenantSwitched();
+      }
+    },
+    [handleTenantSwitched]
+  );
+
+  const commandActions = useMemo<CommandAction[]>(
+    () => [
+      {
+        id: 'new-note',
+        label: 'Create New Note',
+        description: 'Start a blank markdown note',
+        shortcut: 'Ctrl+N',
+        icon: buildCommandPaletteIcons.Plus,
+        onExecute: handleCreateNote,
+      },
+      {
+        id: 'voice-memo',
+        label: 'Record Voice Memo',
+        description: 'Create a note and open audio recorder',
+        icon: buildCommandPaletteIcons.Mic,
+        onExecute: handleCreateVoiceNote,
+      },
+      {
+        id: 'meeting-pipeline',
+        label: 'Open Meeting Pipeline',
+        description: 'Transcribe, summarize & extract action items',
+        icon: buildCommandPaletteIcons.Meeting,
+        onExecute: () => setIsMeetingPipelineOpen(true),
+      },
+      {
+        id: 'toggle-theme',
+        label: theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+        description: 'Toggle application appearance theme',
+        icon: theme === 'dark' ? buildCommandPaletteIcons.Sun : buildCommandPaletteIcons.Moon,
+        onExecute: handleToggleTheme,
+      },
+      {
+        id: 'open-settings',
+        label: 'Open Application Settings',
+        description: 'Display, opacity, and keyboard shortcuts',
+        shortcut: 'Ctrl+,',
+        icon: buildCommandPaletteIcons.Settings,
+        onExecute: handleOpenGeneralSettings,
+      },
+      {
+        id: 'open-backup',
+        label: 'Open Backup & Restore',
+        description: 'Export JSON bundles or import Markdown/JSON notes',
+        icon: buildCommandPaletteIcons.Backup,
+        onExecute: () => {
+          setSettingsInitialTab('backup');
+          setIsSettingsOpen(true);
+        },
+      },
+      {
+        id: 'open-schema',
+        label: 'Open Workspaces & Schema',
+        description: 'Manage workspaces, Google Auth, and SQLite ER diagram',
+        icon: buildCommandPaletteIcons.Schema,
+        onExecute: handleOpenSchemaSettings,
+      },
+    ],
+    [
+      handleCreateNote,
+      handleCreateVoiceNote,
+      theme,
+      handleToggleTheme,
+      handleOpenGeneralSettings,
+      handleOpenSchemaSettings,
+    ]
+  );
 
   const handleAddCategory = useCallback((newCat: string) => {
     const trimmed = newCat.trim();
@@ -587,6 +724,7 @@ export const App: React.FC = () => {
               onClearFilters={handleClearFilters}
               totalNotes={notes.length}
               onCreateNote={handleCreateNote}
+              unlockedNoteIds={unlockedNoteIds}
             />
           </div>
         )}
@@ -608,6 +746,9 @@ export const App: React.FC = () => {
                 onOpenMeetingPipeline={() => setIsMeetingPipelineOpen(true)}
                 onBack={isMobile ? () => setMobileView('list') : undefined}
                 isMobile={isMobile}
+                isNoteUnlocked={!currentSelectedNote.isLocked || unlockedNoteIds.has(currentSelectedNote.id)}
+                onUnlockNote={handleUnlockNote}
+                onLockNote={handleLockNote}
               />
             ) : (
               <div
@@ -693,6 +834,22 @@ export const App: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Command Palette (Ctrl+P) */}
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        notes={notes}
+        selectedNoteId={selectedNoteId}
+        onSelectNote={(id) => {
+          setSelectedNoteId(id);
+          if (isMobile) setMobileView('editor');
+        }}
+        activeTenant={activeTenant}
+        onSwitchTenant={handleSwitchTenantFromPalette}
+        actions={commandActions}
+        theme={theme}
+      />
 
       {/* Meeting Notes Pipeline Modal */}
       <MeetingPipelineModal

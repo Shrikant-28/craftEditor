@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Minus, Square, X, Sun, Moon, PanelLeft, Settings, Pin, Shield } from 'lucide-react';
+import { Minus, Square, X, Sun, Moon, PanelLeft, Settings, Pin, Shield, Database } from 'lucide-react';
 
 interface TitleBarProps {
   totalNotes?: number;
@@ -14,6 +14,8 @@ interface TitleBarProps {
   windowOpacity?: number;
   isContentProtectionActive?: boolean;
   onOpenScreenProtectionSettings?: () => void;
+  onOpenSchemaSettings?: () => void;
+  activeTenantName?: string;
 }
 
 export const TitleBar: React.FC<TitleBarProps> = ({
@@ -29,6 +31,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   windowOpacity,
   isContentProtectionActive,
   onOpenScreenProtectionSettings,
+  onOpenSchemaSettings,
+  activeTenantName,
 }) => {
   const [isElectron, setIsElectron] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
@@ -277,6 +281,31 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           </div>
         </div>
 
+                {/* Quick Workspaces & Schema Button */}
+        {onOpenSchemaSettings && (
+          <button
+            onClick={onOpenSchemaSettings}
+            className="btn-icon"
+            style={{
+              padding: '2px 8px',
+              height: '26px',
+              borderRadius: '6px',
+              color: '#818cf8',
+              backgroundColor: 'rgba(99, 102, 241, 0.12)',
+              border: '1px solid rgba(99, 102, 241, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11px',
+              fontWeight: 500,
+            }}
+            title="Workspaces & Database Schema Visualizer"
+            aria-label="Open Workspaces & Database Schema Visualizer"
+          >
+            <Database size={13} />
+            <span>{activeTenantName || 'Workspaces'}</span>
+          </button>
+        )}
         {/* Settings Button */}
         {onOpenSettings && (
           <button

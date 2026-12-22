@@ -57,6 +57,13 @@ vi.mock('mermaid', () => {
   return {
     default: {
       initialize: vi.fn(),
+      run: vi.fn(async (options?: any) => {
+        if (options?.nodes) {
+          options.nodes.forEach((node: any) => {
+            node.innerHTML = '<svg data-testid="mermaid-svg"><g><text>Rendered Diagram</text></g></svg>';
+          });
+        }
+      }),
       render: vi.fn(async (id: string, code: string) => {
         if (code.includes('syntax_error_mock_trigger')) {
           throw new Error('Parse error on line 1: Syntax error in diagram');

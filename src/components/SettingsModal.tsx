@@ -19,6 +19,9 @@ import {
   Info,
   Video,
 } from 'lucide-react';
+import { SchemaVisualizer } from './SchemaVisualizer';
+import { BackupRestoreView } from './BackupRestoreView';
+import { Archive } from 'lucide-react';
 import {
   ScreenProtectionSettings,
   DEFAULT_SCREEN_PROTECTION_SETTINGS,
@@ -39,7 +42,11 @@ interface SettingsModalProps {
   isContentProtectionActive?: boolean;
   runningProcesses?: string[];
   onRefreshProcesses?: () => void;
-  initialTab?: 'general' | 'privacy';
+  initialTab?: 'general' | 'privacy' | 'schema' | 'backup';
+  totalNotes?: number;
+  onNotesImported?: () => void;
+  activeTenant?: any;
+  onTenantSwitched?: () => void;
 }
 
 const OPACITY_PRESETS = [
@@ -64,8 +71,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   runningProcesses = [],
   onRefreshProcesses,
   initialTab = 'general',
+  onTenantSwitched,
+  totalNotes = 0,
+  onNotesImported,
+  activeTenant,
 }) => {
-  const [activeTab, setActiveTab] = useState<'general' | 'privacy'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'general' | 'privacy' | 'schema' | 'backup'>(initialTab);
   const [newAppName, setNewAppName] = useState('');
   const [newAppProcess, setNewAppProcess] = useState('');
   const [addError, setAddError] = useState('');
@@ -202,7 +213,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         className="glass-panel animate-fade-in"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '640px',
+          width: (activeTab === 'schema' || activeTab === 'backup') ? '980px' : '640px',
           maxWidth: '96vw',
           maxHeight: '90vh',
           borderRadius: 'var(--radius-lg, 12px)',
@@ -327,6 +338,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {isContentProtectionActive ? 'SHIELD ON' : 'OFF'}
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('schema')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '8px',
+              border: activeTab === 'schema' ? '1px solid rgba(99, 102, 241, 0.4)' : '1px solid transparent',
+              backgroundColor: activeTab === 'schema' ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
+              color: activeTab === 'schema' ? '#818cf8' : 'var(--text-secondary)',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <Database size={14} />
+            <span>Workspaces & Schema</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('backup')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '8px',
+              border: activeTab === 'backup' ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid transparent',
+              backgroundColor: activeTab === 'backup' ? 'rgba(16, 185, 129, 0.15)' : 'transparent',
+              color: activeTab === 'backup' ? '#34d399' : 'var(--text-secondary)',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <Archive size={14} />
+            <span>Backup & Restore</span>
+          </button>
         </div>
 
         {/* Modal Body */}
@@ -340,7 +393,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             maxHeight: '65vh',
           }}
         >
-          {activeTab === 'general' ? (
+                    {activeTab === 'backup' ? (
+            <BackupRestoreView
+              activeTenant={activeTenant}
+              totalNotes={totalNotes}
+              onNotesImported={onNotesImported}
+            />
+          ) : activeTab === 'schema' ? (
+            <SchemaVisualizer onTenantSwitched={onTenantSwitched} />
+          ) : activeTab === 'general' ? (
             <>
               {/* Section 1: Always on Top (Window Stacking) */}
               <div
@@ -603,6 +664,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span style={{ color: 'var(--text-secondary)' }}>Open Application Settings</span>
                     <kbd style={{ padding: '2px 6px', borderRadius: '4px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-primary)' }}>
                       Ctrl + ,
+                    </kbd>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Undo Edit in Note</span>
+                    <kbd style={{ padding: '2px 6px', borderRadius: '4px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-primary)' }}>
+                      Ctrl + Z
+                    </kbd>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Redo Edit in Note</span>
+                    <kbd style={{ padding: '2px 6px', borderRadius: '4px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-primary)' }}>
+                      Ctrl + Y / Ctrl + Shift + Z
+                    </kbd>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Find in Note</span>
+                    <kbd style={{ padding: '2px 6px', borderRadius: '4px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-primary)' }}>
+                      Ctrl + F
+                    </kbd>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Find & Replace in Note</span>
+                    <kbd style={{ padding: '2px 6px', borderRadius: '4px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-primary)' }}>
+                      Ctrl + H
+                    </kbd>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Open Command Palette</span>
+                    <kbd style={{ padding: '2px 6px', borderRadius: '4px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-primary)' }}>
+                      Ctrl + P
+                    </kbd>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Slash Commands (in Editor)</span>
+                    <kbd style={{ padding: '2px 6px', borderRadius: '4px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-subtle)', fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-primary)' }}>
+                      /
                     </kbd>
                   </div>
                 </div>
